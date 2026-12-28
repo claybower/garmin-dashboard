@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.db
+*.db-*
+access-key.txt
+widget/Garmin.js
+.DS_Store
