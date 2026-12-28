@@ -301,4 +301,6 @@ def payload(store):
     bb = [[p[0], p[2]] for p in sj.get("bodyBatteryValuesArray") or [] if len(p) > 2 and p[2] is not None]
     acts = [_activity(a) for a in raw["activity"].values()]
     acts.sort(key=lambda a: a["start"] or "", reverse=True)
-    return {"days": days, "levels": levels, "hrToday": hr, "bbToday": bb, "activities": acts}
+    # When the watch last reached Garmin. Fetching from Garmin more often can't make the numbers newer than this.
+    synced = max((_gmt_ms(x.get("lastSyncTimestampGMT")) or 0 for x in raw["stats"].values()), default=0) or None
+    return {"days": days, "levels": levels, "hrToday": hr, "bbToday": bb, "activities": acts, "watchSync": synced}

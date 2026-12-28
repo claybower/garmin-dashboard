@@ -18,7 +18,7 @@ def usual(days, key):
 def numbers(data, synced):
     d = data["days"][-1]
     r, s = d["readiness"], d["sleep"]
-    return {"updated": int((synced or 0) * 1000),
+    return {"updated": data["watchSync"] or int((synced or 0) * 1000),
             "readiness": r and {"now": r["now"], "level": r["nowLevel"]},
             "sleep": s and {"secs": s["total"], "score": s["score"]},
             "hrv": d["hrv"], "hrvUsual": usual(data["days"], "hrv"),

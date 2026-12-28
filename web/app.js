@@ -379,11 +379,13 @@ function status(offline) {
   else if (st.error) msg = st.error;
   else if (st.phase === 'syncing' && !st.lastSync) msg = `First sync, this takes a few minutes. ${st.text}.`;
   else if (st.failed.length) msg = `Garmin didn't send: ${st.failed.join(', ')}. Everything else is up to date.`;
+  else if (data.watchSync && Date.now() - data.watchSync > 3 * 3600e3) msg = `Your watch last synced ${new Date(data.watchSync).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Open Garmin Connect on your phone to update.`;
   n.textContent = msg; n.hidden = !msg;
   $('view').classList.toggle('stale', !!offline);
   if (!st) return;
-  const m = st.lastSync ? Math.floor((Date.now() / 1000 - st.lastSync) / 60) : null;
-  $('sync').textContent = st.phase === 'syncing' ? 'Syncing' : m === null ? 'Sync now' : m < 1 ? 'Synced just now' : m < 60 ? `Synced ${m} min ago` : `Synced ${Math.floor(m / 60)}h ago`;
+  const seen = data.watchSync || (st.lastSync ? st.lastSync * 1000 : null);
+  const m = seen ? Math.max(0, Math.floor((Date.now() - seen) / 60000)) : null;
+  $('sync').textContent = st.phase === 'syncing' ? 'Syncing' : m === null ? 'Sync now' : m < 1 ? 'Watch synced just now' : m < 60 ? `Watch synced ${m} min ago` : `Watch synced ${Math.floor(m / 60)}h ago`;
   $('sync').setAttribute('aria-label', `Sync now. ${$('sync').textContent}`);
 }
 let timer, last = '';

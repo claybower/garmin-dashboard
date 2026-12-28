@@ -30,7 +30,7 @@ const share = (v, of) => has(v) && of ? Math.max(0, Math.min(1, v / of)) : 0;
 function when(ms) {
   const d = new Date(ms), now = new Date(), f = new DateFormatter();
   f.dateFormat = d.toDateString() === now.toDateString() ? 'h:mm' : 'EEE';
-  return { text: f.string(d), old: now - d > 6 * 3600e3 };
+  return { text: f.string(d), old: now - d > 2 * 3600e3 };
 }
 
 // Blend two #rrggbb colors
@@ -116,22 +116,22 @@ function medium(w, d) {
   rings.addSpacer();
   w.addSpacer(n(3));
 
-  const row = w.addStack(), t = when(d.updated);
+  const row = w.addStack(), t = when(d.updated);        // updated = when the watch last synced
   // Arrow against the last 7 days: green when that is the good direction
   const trend = (now, usual, upIsGood) => {
     const diff = has(now) && has(usual) ? Math.round(now) - Math.round(usual) : 0;
     return diff ? { mark: diff > 0 ? '\u25B2' : '\u25BC', color: (diff > 0) === upIsGood ? C.good : C.warning } : null;
   };
-  const stats = [['HRV', count(d.hrv), trend(d.hrv, d.hrvUsual, true)], ['RHR', count(d.rhr), trend(d.rhr, d.rhrUsual, false)], ['BODY BATT', count(d.battery)], ['CALORIES', count(d.cals)], ['UPDATED', t.text, null, t.old]];
+  const stats = [['HRV', count(d.hrv), trend(d.hrv, d.hrvUsual, true)], ['RHR', count(d.rhr), trend(d.rhr, d.rhrUsual, false)], ['BODY BATT', count(d.battery)], ['CALORIES', count(d.cals)], ['WATCH SYNC', t.text, t.old ? { mark: '!', color: C.warning } : null, t.old]];
   for (const [label, value, arrow, warn] of stats) {
     const cell = row.addStack(), a = cell.addStack(), b = cell.addStack();
     cell.layoutVertically();
     a.size = new Size(n(58), n(17)); b.size = new Size(n(58), n(10));
     a.centerAlignContent(); b.centerAlignContent();
     text(a, value, Font.boldSystemFont(n(14)), color(warn ? C.warning : C.ink));
-    if (arrow) { a.addSpacer(3); text(a, arrow.mark, Font.boldSystemFont(n(7)), color(arrow.color)); }
+    if (arrow) { a.addSpacer(3); text(a, arrow.mark, Font.boldSystemFont(n(arrow.mark === '!' ? 13 : 7)), color(arrow.color)); }
     text(b, label, Font.semiboldSystemFont(n(8)), color(C.ink2));
-    if (label !== 'UPDATED') row.addSpacer();
+    if (label !== 'WATCH SYNC') row.addSpacer();
   }
 }
 

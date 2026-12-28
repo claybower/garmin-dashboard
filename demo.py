@@ -23,6 +23,7 @@ def fill(store):
             continue
         steps = int(rnd.gauss(9200, 2600))
         store.put("stats", k, k, {
+            "lastSyncTimestampGMT": (datetime.now(timezone.utc) - timedelta(days=HISTORY_DAYS - 1 - i, minutes=4)).strftime("%Y-%m-%dT%H:%M:%S.0"),
             "totalSteps": max(steps, 1500), "dailyStepGoal": 10000,
             "totalDistanceMeters": steps * 0.78, "totalKilocalories": 2500 + steps * 0.05,
             "activeKilocalories": 300 + steps * 0.05, "floorsAscended": rnd.randint(2, 18),
