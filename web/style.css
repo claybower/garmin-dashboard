@@ -52,6 +52,9 @@ h2 { font-size: 15px; font-weight: 600; }
 
 main { display: grid; gap: 12px; }
 main.stale { opacity: .55; }
+/* Sliding a finger across a chart must not highlight text. The number tables can still be copied. */
+header, main, #tip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+main table { user-select: text; -webkit-user-select: text; }
 .card { background: var(--card); border-radius: 18px; padding: 16px; min-width: 0; }
 .sub { color: var(--ink2); font-size: 13px; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
@@ -70,6 +73,7 @@ main.stale { opacity: .55; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--train); }
 
 svg { display: block; width: 100%; touch-action: pan-y; }
+svg:focus:not(:focus-visible), svg.touched:focus { outline: none; }
 svg text { fill: var(--ink2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 13px; color: var(--ink2); }
 .legend b { color: var(--ink); font-weight: 600; }

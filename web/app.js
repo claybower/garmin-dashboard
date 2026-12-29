@@ -130,13 +130,14 @@ function plot(points, o) {
     show(live.reduce((a, b) => Math.abs(X(b) - x) < Math.abs(X(a) - x) ? b : a));
   };
   svg.addEventListener('pointermove', near);
-  svg.addEventListener('pointerdown', near);
+  svg.addEventListener('pointerdown', e => { svg.classList.add('touched'); near(e); });   // no focus box for fingers, only for the keyboard
   svg.addEventListener('pointerleave', clear);
   svg.addEventListener('pointercancel', clear);
   svg.addEventListener('blur', clear);
   svg.addEventListener('keydown', e => {
     const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!d) return;
+    svg.classList.remove('touched');
     e.preventDefault();
     const j = at < 0 ? live.length - 1 : Math.max(0, Math.min(live.length - 1, live.indexOf(at) + d));
     show(live[j]);
