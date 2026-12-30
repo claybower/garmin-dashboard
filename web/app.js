@@ -358,14 +358,111 @@ function Trends() {
   ];
 }
 
+/* ---------- Friends ---------- */
+let friends = null, friendsError = '', friendsLast = '', joinForm = null, confirming = null, friendsTurn = 0, actionFailed = false;
+const CHOICES = [['recovery', 'Recovery'], ['sleep', 'Sleep'], ['activity', 'Steps and workouts'], ['heart', 'HRV and resting heart rate']];
+async function friendsCall(body) {
+  const turn = body ? ++friendsTurn : friendsTurn;
+  let error = '', fresh = null;
+  try {
+    const r = await fetch('/api/friends', body ? { method: 'POST', headers: { 'X-Key': KEY, 'X-Requested-With': 'body', 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'X-Key': KEY } });
+    const out = await r.json();
+    if (r.ok) fresh = out;
+    error = out.error || '';
+  } catch { error = "Can't reach your Mac. Check that it's awake and you're on the same Wi-Fi."; }
+  if (!body && turn !== friendsTurn) return;       // a background refresh never overwrites a button you just pressed
+  if (body) { friendsTurn++; actionFailed = !!error; if (!error) confirming = null; }
+  if (fresh) friends = fresh;
+  if (body || error || !actionFailed) friendsError = error;
+  const sig = JSON.stringify([friends, friendsError, Math.floor(Date.now() / 60000)]);   // the minute keeps "5 min ago" honest
+  if (tab === 'Friends' && (body || (sig !== friendsLast && !$('view').contains(document.activeElement)))) { friendsLast = sig; render(); }
+  return !friendsError;
+}
+const ago = ms => { const m = Math.max(0, Math.floor((Date.now() - ms) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 2880 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)} days ago`; };
+function boxes(chosen, onchange) {
+  return h('fieldset', {}, h('legend', { class: 'sub' }, 'What your friends can see'),
+    CHOICES.map(([id, label]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', name: id, checked: chosen.includes(id), onchange }), label)));
+}
+const ticked = el => [...el.querySelectorAll('input[type=checkbox]')].filter(x => x.checked).map(x => x.name);
+function busy(el, on) { el.querySelectorAll('button, input').forEach(x => { x.disabled = on; }); }
+
+function joinCard() {
+  if (joinForm) return joinForm;                 // kept, so a refresh never wipes what you're typing
+  const invite = h('input', { id: 'invite', type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: 'https://', required: true });
+  const name = h('input', { id: 'myname', type: 'text', autocomplete: 'given-name', maxlength: 24, required: true });
+  joinForm = h('form', { class: 'card wide form', onsubmit: async e => {
+    e.preventDefault(); busy(joinForm, true);
+    const share = ticked(joinForm), done = await friendsCall({ do: 'join', invite: invite.value, name: name.value, share });
+    if (joinForm) busy(joinForm, false);
+    if (done) { joinForm = null; render(); }
+  } },
+  h('h2', {}, 'Join a friends group'),
+  h('p', { class: 'sub' }, "Everyone in the group sees each other's latest numbers. Nothing is shared until you join."),
+  h('label', { for: 'invite' }, 'Invite from a friend'), invite, h('label', { for: 'myname' }, 'Your name'), name,
+  boxes(CHOICES.map(c => c[0])), h('button', { class: 'main', type: 'submit' }, 'Join and share'));
+  return joinForm;
+}
+function friendCard(m) {
+  const x = m.stats || {}, mine = m.id === friends.me, hasScore = ok(x.readiness);
+  const color = LEVELS[x.level] || '--recover', R = 27, C = 2 * Math.PI * R;
+  const svg = s('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
+  svg.append(s('circle', { cx: 32, cy: 32, r: R, fill: 'none', stroke: 'var(--line)', 'stroke-width': 6 }));
+  if (hasScore && x.readiness > 0) svg.append(s('circle', { cx: 32, cy: 32, r: R, fill: 'none', stroke: `var(${color})`, 'stroke-width': 6, 'stroke-linecap': 'round',
+    'stroke-dasharray': `${C * x.readiness / 100} ${C}`, transform: 'rotate(-90 32 32)' }));
+  const facts = [ok(x.sleepSecs) && ['Sleep', dur(x.sleepSecs) + (ok(x.sleepScore) ? `, score ${x.sleepScore}` : '')], ok(x.steps) && ['Steps', num(x.steps)],
+    ok(x.hrv) && ['HRV', `${x.hrv} ms`], ok(x.rhr) && ['Resting HR', `${x.rhr} bpm`],
+    x.workouts?.length > 0 && ['Workout', x.workouts.map(w => `${nice(w.type)}, ${dur(w.secs)}`).join(' · ')]].filter(Boolean);
+  const today = new Date(), iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const when = m.stats ? `${x.date && x.date < iso ? `From ${longDay(x.date)}. ` : ''}Watch synced ${ago(x.at)}` : '';
+  const remove = friends.owner && !mine && sure(`remove-${m.id}`, 'Remove', `Remove ${m.name}? This also changes the invite.`, { do: 'remove', id: m.id }), asking = confirming === `remove-${m.id}`;
+  if (remove && !asking) remove.setAttribute('aria-label', `Remove ${m.name}`);
+  return h('section', { class: 'card friend' },
+    h('div', { class: 'who' }, h('div', { class: 'mini' }, svg, h('b', {}, hasScore ? String(x.readiness) : '--')),
+      h('div', {}, h('h2', {}, m.name + (mine ? ' (you)' : '')),
+        h('p', { class: 'sub' }, !m.stats ? 'Nothing shared yet' : hasScore ? `Readiness${x.level ? `: ${x.level.toLowerCase()}` : ''}` : 'No readiness score'),
+        when && h('p', { class: 'sub' }, when)), !asking && remove),
+    facts.length > 0 && h('dl', {}, facts.map(([k, v]) => h('div', { class: k === 'Workout' ? 'full' : null }, h('dt', {}, k), h('dd', {}, v)))),
+    asking && remove);
+}
+/* A button that asks once more before it acts. */
+function sure(id, label, question, body) {
+  if (confirming !== id) return h('button', { class: 'quiet', type: 'button', onclick: () => { confirming = id; render(); } }, label);
+  const el = h('div', { class: 'sure' }, h('span', {}, question),
+    h('button', { class: 'quiet bad', type: 'button', onclick: () => { busy(el, true); friendsCall(body); } }, label),
+    h('button', { class: 'quiet', type: 'button', onclick: () => { confirming = null; render(); } }, 'Cancel'));
+  return el;
+}
+function Friends() {
+  const err = friendsError && h('p', { class: 'card wide', role: 'alert' }, friendsError);
+  if (!friends) return [err || h('p', { class: 'empty wide' }, 'Loading your friends')];
+  if (!friends.joined) return [err, joinCard()];
+  const list = [...friends.members].sort((a, b) => (b.id === friends.me) - (a.id === friends.me) || (b.stats?.readiness ?? -1) - (a.stats?.readiness ?? -1) || a.name.localeCompare(b.name));
+  const manage = h('section', { class: 'card wide form' });
+  if (friends.invite) {
+    const box = h('input', { id: 'share-invite', type: 'text', readonly: true, value: friends.invite, onfocus: e => e.target.select() });
+    const copy = h('button', { class: 'main', type: 'button', onclick: async () => {
+      box.focus(); box.setSelectionRange(0, 999);
+      let done = false;
+      try { await navigator.clipboard.writeText(box.value); done = true; } catch { done = document.execCommand('copy'); }   // plain http has no clipboard API
+      copy.textContent = done ? 'Copied' : 'Selected, now copy it';
+    } }, 'Copy invite');
+    manage.append(h('label', { for: 'share-invite' }, 'Invite friends'), box, copy,
+      h('p', { class: 'sub' }, 'They need this app and a Garmin. Anyone with the invite can join and see the group, so only send it to people you trust.'),
+      sure('newcode', 'Make a new invite', 'The old invite will stop working. People already in stay in.', { do: 'newcode' }));
+  }
+  const picks = boxes(friends.share, () => { const share = ticked(picks); busy(picks, true); friendsCall({ do: 'choose', share }); });
+  manage.append(picks, sure('leave', 'Leave group', 'Leave? Your numbers are deleted from the group.', { do: 'leave' }));
+  return [err, ...list.map(friendCard), list.length < 2 && h('p', { class: 'card empty' }, friends.invite ? 'No friends here yet. Send them your invite.' : 'No one else is here yet'), manage];
+}
+
 /* ---------- shell ---------- */
-const VIEWS = { Today, Sleep, Training, Trends };
+const VIEWS = { Today, Sleep, Training, Trends, Friends };
 function render() {
   hideTip();
   pending.length = 0;
   $('heading').textContent = tab;
   $('tabs').replaceChildren(...Object.keys(VIEWS).map(n => h('button', { type: 'button', 'aria-current': n === tab ? 'page' : null,
-    onclick: () => { tab = n; render(); scrollTo(0, 0); } }, n)));
+    onclick: () => { tab = n; confirming = null; actionFailed = false; friendsError = ''; render(); scrollTo(0, 0); if (n === 'Friends') friendsCall(); } }, n)));
   if (!data) return;
   $('view').className = tab.toLowerCase();
   $('view').replaceChildren(...VIEWS[tab]().filter(Boolean));
@@ -399,6 +496,7 @@ async function load() {
     data = next;
     if (sig !== last) { last = sig; render(); }     // leave the page alone when nothing changed
     status(false);
+    if (tab === 'Friends') friendsCall();
   } catch (e) { console.error(e); status(true); }
   timer = setTimeout(load, data?.status.phase === 'syncing' ? 5000 : 60000);
 }

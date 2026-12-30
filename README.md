@@ -16,6 +16,7 @@ A dark, simple dashboard for your own Garmin data, plus an iPhone widget. Free, 
 - **Sleep:** stages, score and trends
 - **Training:** weekly time, weight lifted, training load, every workout
 - **Trends:** 7, 30 and 90 days of recovery, weight and VO2 max
+- **Friends (optional):** see your friends' latest recovery, sleep, steps and workouts
 
 ## What you need
 
@@ -58,10 +59,19 @@ For the round Lock Screen widget, type `sleep` or `steps` as the **Parameter** t
 
 The widget updates on your home Wi-Fi while your Mac is awake. Anywhere else, it shows the last numbers it got.
 
+## Friends (optional)
+
+If a friend sends you an invite, open the **Friends** tab, paste it, type a name and pick what to share. Everyone in a group sees each other's latest numbers. You can change what you share or leave at any time, and leaving deletes your numbers from the group.
+
+Numbers update while your Mac is awake. Each friend's card shows when their watch last synced.
+
+**Start your own group:** each group runs on its owner's own small [Vercel](https://vercel.com) project, so you need to be comfortable setting one up. Deploy the `friends-server` folder, connect an Upstash Redis database, and set `OWNER_CODE` to a long random secret. Then join with `https://your-project.vercel.app/YOUR_OWNER_CODE`. Keep that link to yourself: it makes whoever uses it an owner. The Friends tab then gives you a separate invite to send to friends.
+
 ## Privacy
 
 - Your password goes to Garmin and is never saved. The sign-in session is kept in `~/.garminconnect` on your Mac.
-- Your health data is saved in this folder (`garmin.db`). It isn't sent to me or anyone else.
+- Your health data is saved in this folder (`garmin.db`). It isn't sent to me or anyone else, unless you join a friends group.
+- If you join one, only your name and the latest numbers you ticked are sent, to the group's owner's server. Everyone in the group can see them, and the owner can read what's stored. No history, locations or workout names are sent.
 - **Don't share your private link, `access-key.txt`, `garmin.db` or `widget/Garmin.js`.** They open or contain your health data.
 - It uses plain HTTP, so only use it on Wi-Fi you trust, and never open port 8799 to the internet.
 

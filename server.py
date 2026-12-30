@@ -15,6 +15,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import friends
 import store as st
 import widget
 
@@ -51,6 +52,10 @@ def sync_loop():
             db.meta("last_sync", time.time())
             db.meta("failed", failed)
             state.update(login=False)
+            try:
+                friends.push(db, st.payload(db))
+            except Exception as e:    # the dashboard must not depend on the friends group
+                print("friends update failed:", type(e).__name__, flush=True)
             if failed:
                 print("sources that failed:", failed, flush=True)
         except (st.NeedsLogin, GarminConnectAuthenticationError) as e:
@@ -108,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/widget":
             synced = db.meta("last_sync")
             return self.reply(200, json.dumps({"data": widget.numbers(st.payload(db), synced) if synced else None}))
+        if path == "/api/friends":
+            return self.reply(200, json.dumps(friends.view(db)))
         self.reply(404, "Not found", "text/plain")
 
     def do_POST(self):
@@ -119,6 +126,14 @@ class Handler(BaseHTTPRequestHandler):
                     and time.time() - (db.meta("last_sync") or 0) > 60:
                 wake.set()
             return self.reply(200, "{}")
+        if urlsplit(self.path).path == "/api/friends":
+            try:
+                body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 4000)))
+                return self.reply(200, json.dumps(friends.act(db, st.payload(db), body)))
+            except friends.Problem as e:
+                return self.reply(400, json.dumps({"error": str(e)}))
+            except (ValueError, AttributeError):
+                return self.reply(400, json.dumps({"error": "That didn't work. Try again."}))
         self.reply(404, "{}")
 
 
@@ -130,6 +145,7 @@ if __name__ == "__main__":
     if DEMO:
         import demo
         demo.fill(db)
+        friends.demo(db)
         db.meta("last_sync", time.time())
     else:
         threading.Thread(target=sync_loop, daemon=True).start()
