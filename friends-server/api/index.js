@@ -1,5 +1,6 @@
 // One private friends group. It stores each member's name and the few latest numbers they chose to share, nothing else.
-// Needs a Redis database (KV_REST_API_URL, KV_REST_API_TOKEN) and OWNER_CODE, a long random secret for the person who runs it.
+// Needs a Redis database (KV_REST_API_URL, KV_REST_API_TOKEN) and OWNER_CODE, a long random secret for the person who runs it
+// (or "sha256:" and its hash, so the host never sees the secret).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const MAX_MEMBERS = 30, KEEP_MS = 14 * 86400e3;
@@ -22,6 +23,10 @@ async function all(key) {                       // HGETALL arrives as [field, va
 }
 const sha = text => createHash('sha256').update(String(text)).digest('hex');
 const same = (a, b) => !!a && !!b && timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
+const isOwner = code => {
+  const want = process.env.OWNER_CODE || '';
+  return !!code && (want.startsWith('sha256:') ? same(sha(code), want.slice(7)) : same(code, want));
+};
 const secret = n => randomBytes(n).toString('base64url');
 const int = (v, [lo, hi]) => Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : null;
 
@@ -67,7 +72,7 @@ async function member(token) {
 
 const actions = {
   async join(b) {
-    const name = cleanName(b.name), owner = same(b.code, process.env.OWNER_CODE);
+    const name = cleanName(b.name), owner = isOwner(b.code);
     if (!owner && !same(b.code, await groupCode())) throw new Refused(403, 'bad-code');
     if (await redis('HLEN', 'members') >= MAX_MEMBERS) throw new Refused(409, 'full');
     const id = secret(6), key = secret(32), m = { id, name, owner, key: sha(key) };

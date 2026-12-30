@@ -51,4 +51,12 @@ await call({ do: 'leave', token: d.token });
 assert.equal(s.db.get('members').size, 1); assert.equal(s.db.get('stats').size, 0);
 for (let i = 0; i < 29; i++) assert.equal((await call({ do: 'join', code: v.code, name: 'F' + i }))[0], 200);
 assert.equal((await call({ do: 'join', code: v.code, name: 'Late' }))[0], 409);
+// the owner secret can be stored as a hash
+const { createHash } = await import('node:crypto');
+process.env.OWNER_CODE = 'sha256:' + createHash('sha256').update('hashed').digest('hex');
+await call({ do: 'remove', token: a.token, id: (await call({ do: 'view', token: a.token }))[1].members[1].id });
+assert.equal((await call({ do: 'join', code: process.env.OWNER_CODE, name: 'X' }))[0], 403);
+assert.ok((await call({ do: 'join', code: 'hashed', name: 'X' }))[1].owner);
+process.env.OWNER_CODE = '';
+for (const code of ['', undefined, null]) assert.equal((await call({ do: 'join', code, name: 'X' }))[0], 403);
 s.stop(); console.log('service: all checks passed');
